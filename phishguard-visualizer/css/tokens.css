@@ -1,0 +1,73 @@
+/* PhishGuard Visualizer — Minimalist Monochrome Design Tokens */
+
+:root {
+  /* Monochrome Palette */
+  --bg-obsidian: #09090b;
+  --bg-surface: #111114;
+  --bg-elevated: #18181b;
+  --bg-hover: #202024;
+  --border-hairline: #27272a;
+  --border-strong: #3f3f46;
+
+  /* Text Hierarchy */
+  --text-primary: #fafafa;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+
+  /* Semantic Accents (Strict Security Use Only) */
+  --accent-safe: #10b981;
+  --accent-safe-dim: rgba(16, 185, 129, 0.12);
+  --accent-warn: #f59e0b;
+  --accent-warn-dim: rgba(245, 158, 11, 0.12);
+  --accent-danger: #ef4444;
+  --accent-danger-dim: rgba(239, 68, 68, 0.12);
+
+  /* Typography */
+  --font-sans: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Spacing & Radii */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --topbar-height: 60px;
+  --container-max: 1360px;
+
+  /* Transitions */
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-obsidian);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+code,
+pre,
+.mono {
+  font-family: var(--font-mono);
+}
+
+a {
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}

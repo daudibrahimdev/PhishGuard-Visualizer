@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PhishGuard Visualizer — Architecture & ML Explorer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/layout.css" />
+  <link rel="stylesheet" href="./css/components.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Navigation Bar -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-mark">PG</span>
+          <span id="brand-title">PhishGuard</span>
+          <span id="brand-sub" class="brand-sub">Visualizer</span>
+        </div>
+
+        <nav class="nav-tabs" aria-label="Primary Views">
+          <button class="nav-tab is-active" data-tab="architecture">Arsitektur MV3</button>
+          <button class="nav-tab" data-tab="pipeline">Simulator Pipeline</button>
+          <button class="nav-tab" data-tab="ml_forest">ML Forest (50 Pohon)</button>
+          <button class="nav-tab" data-tab="algo_lab">Lab Algoritma</button>
+        </nav>
+
+        <div class="topbar-controls">
+          <div class="segmented-control" role="group" aria-label="Audience Mode">
+            <button class="segmented-btn is-active" data-mode="presentation">Presentasi</button>
+            <button class="segmented-btn" data-mode="dev">Dev Deep-Dive</button>
+          </div>
+          <div class="segmented-control" role="group" aria-label="Language">
+            <button class="segmented-btn is-active" data-lang="id">ID</button>
+            <button class="segmented-btn" data-lang="en">EN</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Stage -->
+    <main class="main-stage">
+      <!-- View 1: MV3 Architecture -->
+      <section class="view-panel is-active" data-panel="architecture">
+        <div class="view-header">
+          <div>
+            <h1 id="title-architecture" class="view-title"></h1>
+            <p id="subtitle-architecture" class="view-subtitle"></p>
+          </div>
+        </div>
+        <div id="mount-architecture" class="card">
+          <p class="card-desc phase-placeholder-note"></p>
+        </div>
+      </section>
+
+      <!-- View 2: Pipeline Simulator -->
+      <section class="view-panel" data-panel="pipeline">
+        <div class="view-header">
+          <div>
+            <h1 id="title-pipeline" class="view-title"></h1>
+            <p id="subtitle-pipeline" class="view-subtitle"></p>
+          </div>
+        </div>
+        <div id="mount-pipeline" class="card">
+          <p class="card-desc phase-placeholder-note"></p>
+        </div>
+      </section>
+
+      <!-- View 3: ML Forest (50 Trees) -->
+      <section class="view-panel" data-panel="ml_forest">
+        <div class="view-header">
+          <div>
+            <h1 id="title-ml_forest" class="view-title"></h1>
+            <p id="subtitle-ml_forest" class="view-subtitle"></p>
+          </div>
+        </div>
+        <div id="mount-ml_forest" class="card">
+          <p class="card-desc phase-placeholder-note"></p>
+        </div>
+      </section>
+
+      <!-- View 4: Algorithm Lab -->
+      <section class="view-panel" data-panel="algo_lab">
+        <div class="view-header">
+          <div>
+            <h1 id="title-algo_lab" class="view-title"></h1>
+            <p id="subtitle-algo_lab" class="view-subtitle"></p>
+          </div>
+        </div>
+        <div id="mount-algo_lab" class="card">
+          <p class="card-desc phase-placeholder-note"></p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="status-footer">
+      <span>PhishGuard Visualizer · 100% Client-Side</span>
+      <span id="footer-ml-status" class="mono">Loading...</span>
+    </footer>
+  </div>
+
+  <!-- Optional On-Demand Code Inspector Drawer -->
+  <div id="drawer-backdrop" class="drawer-backdrop"></div>
+  <aside id="code-drawer" class="code-drawer" aria-hidden="true">
+    <div class="drawer-header">
+      <div>
+        <div id="drawer-title" class="card-title" style="margin:0;">Source Code</div>
+        <div id="drawer-path" class="mono" style="font-size:11px; color:var(--text-muted);"></div>
+      </div>
+      <button id="drawer-close" class="btn btn-ghost">Tutup</button>
+    </div>
+    <div class="drawer-body">
+      <pre id="drawer-code" class="code-pre"></pre>
+    </div>
+  </aside>
+
+  <!-- Read-Only PhishGuard Core Scripts -->
+  <script src="../phishguard-extension/core/utils.js"></script>
+  <script src="../phishguard-extension/core/ml_model.js"></script>
+  <!-- Visualizer App -->
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

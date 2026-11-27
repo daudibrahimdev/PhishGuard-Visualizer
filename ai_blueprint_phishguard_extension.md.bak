@@ -1,0 +1,308 @@
+# AI AGENT IMPLEMENTATION BLUEPRINT: PHISHGUARD EXTENSION
+
+> **DIRECTIVE FOR AI CODING AGENT:**
+> Treat this document as the single source of truth (Master Specification) for building the **PhishGuard** browser extension. Follow all architectural constraints, file structures, data schemas, and sequential execution phases strictly. Do not introduce external bundlers, frameworks, or remote API calls.
+
+---
+
+## 1. SYSTEM CONSTRAINTS & ARCHITECTURE RULES
+
+1. **Manifest Version:** Strictly **Chrome Extension Manifest V3** (`"manifest_version": 3`).
+2. **Tech Stack:** Pure **Vanilla JavaScript (ES6+)**, HTML5, and CSS3. **ZERO** external runtime dependencies, **ZERO** bundlers (no Webpack, Vite, Rollup, or npm build steps required to load the extension).
+3. **100% Client-Side Execution:** All URL parsing, heuristic checks, DOM inspection, download interception, notification blocking, and Machine Learning inference must run locally in the browser. Never send URLs or page content to any external server.
+4. **CSP Compliance:** Do not use `eval()`, `new Function()`, or inline `<script>` tags inside HTML files.
+5. **UI Isolation:** All warning banners/overlays injected into web pages must use **Shadow DOM** (`attachShadow({ mode: 'closed' })`) so host webpage CSS/JS cannot alter, hide, or bypass the warning screen.
+
+---
+
+## 2. DIRECTORY & FILE STRUCTURE
+
+Create the exact folder and file hierarchy below:
+
+```text
+phishguard-extension/
+├── manifest.json                   # Extension configuration, permissions, & script registration
+├── background/
+│   └── service_worker.js           # Central state manager, blacklist check, & Feature 4 enforcement
+├── content/
+│   ├── content_isolated.js         # Isolated world: DOM observer, feature extraction, ML inference, & Shadow DOM overlay
+│   └── content_main.js             # MAIN world: Overrides browser Notification APIs (Feature 5)
+├── core/
+│   ├── utils.js                    # eTLD+1 parser, Punycode/homograph normalizer, & Levenshtein ratio
+│   ├── feature_extractor.js        # Extracts 15 numerical features from URL & DOM (100% synced with Python)
+│   └── ml_model.js                 # Pure JS Random Forest inference function (generated via m2cgen)
+├── data/
+│   ├── whitelist_domains.json      # Verified legitimate domains (Global + Indonesian targets)
+│   ├── blacklist_domains.json      # Known malicious domains for O(1) Set lookup
+│   └── threat_rules.json           # Abused cloud hosting suffixes, risky TLDs, & sensitive keywords
+└── ui/
+    ├── popup.html                  # Extension toolbar popup interface
+    ├── popup.css                   # Clean dark/light security dashboard styling
+    └── popup.js                    # Popup state rendering, toggles, & local statistics
+```
+
+---
+
+## 3. MANIFEST CONFIGURATION (`manifest.json`)
+
+Configure `manifest.json` with the following exact permissions and script registrations:
+
+* **Permissions:** `"storage"`, `"tabs"`, `"webNavigation"`, `"downloads"`, `"scripting"`
+* **Host Permissions:** `"<all_urls>"`
+* **Background:** `"service_worker": "background/service_worker.js"`, `"type": "module"`
+* **Content Scripts:**
+  1. **Main World Blocker (Feature 5):**
+     * `"matches": ["<all_urls>"]`
+     * `"js": ["content/content_main.js"]`
+     * `"run_at": "document_start"`
+     * `"world": "MAIN"`
+  2. **Isolated World Analyzer (Features 1, 2, 3, & Overlay):**
+     * `"matches": ["<all_urls>"]`
+     * `"js": ["core/utils.js", "core/ml_model.js", "core/feature_extractor.js", "content/content_isolated.js"]`
+     * `"run_at": "document_idle"`
+     * `"world": "ISOLATED"`
+* **Web Accessible Resources:** Expose `data/*.json` to `"<all_urls>"` so `content_isolated.js` can load local JSON rulesets via `chrome.runtime.getURL()`.
+
+---
+
+## 4. DETAILED TECHNICAL SPECIFICATIONS (5 CORE FEATURES + 2026 MITIGATIONS)
+
+### 4.1 Core Utility Functions (`core/utils.js`)
+
+1. **Registrable Domain Extractor (`getRegistrableDomain(hostname)`):**
+   * Must accurately extract `eTLD+1` rather than naive `.slice(-2)` splitting.
+   * Explicitly handle multi-part ccTLDs including: `.co.id`, `.ac.id`, `.go.id`, `.or.id`, `.web.id`, `.sch.id`, `.mil.id`, `.net.id`, `.co.uk`, `.org.uk`, `.com.au`, `.co.jp`.
+   * *Example:* `login.promo.klikbca.co.id` $\rightarrow$ `klikbca.co.id`.
+2. **Homograph & Punycode Normalizer (`normalizeDomain(domain)`):**
+   * Detect `xn--` Punycode prefixes (flag `isPunycode = true`).
+   * Normalize visual lookalike substitutions: `0` $\rightarrow$ `o`, `1` $\rightarrow$ `i`, `l` $\rightarrow$ `i`, `vv` $\rightarrow$ `w`, `rn` $\rightarrow$ `m`, `@` $\rightarrow$ `a`.
+3. **Normalized Levenshtein Similarity (`getLevenshteinSimilarity(str1, str2)`):**
+   * Formula:
+     $$\text{Similarity} = 1 - \frac{\text{LevenshteinDistance}(str1, str2)}{\max(\text{len}(str1), \text{len}(str2))}$$
+   * Returns a float between `0.0` and `1.0`.
+
+---
+
+### 4.2 Feature 1: Typosquatting & Combo-Squatting Detection
+
+Executed in `content_isolated.js` using `core/utils.js` against `data/whitelist_domains.json`:
+
+1. **Whitelist Bypass:** Extract `currentRegistrable = getRegistrableDomain(location.hostname)`. If `currentRegistrable` exists in `whitelist_domains.json`, mark tab as **SAFE** and abort threat flagging.
+2. **Typosquatting Check (Short-Domain Safe):**
+   * Compare `currentRegistrable` (and its normalized homograph form) against every entry in `whitelist_domains.json`.
+   * Trigger **Typosquatting Alert** if `Similarity >= 0.85` AND `Similarity < 1.0`.
+   * *Rationale:* Prevents false positives on short domains (e.g., `dana.id` vs `sana.id` yields `0.75` < `0.85`, safely ignored; `tokopedla.com` vs `tokopedia.com` yields `0.89` $\ge 0.85$, caught).
+3. **Combo-Squatting Check:**
+   * Extract brand core tokens from `whitelist_domains.json` with length $\ge 4$ (e.g., `klikbca`, `mandiri`, `tokopedia`, `shopee`, `google`, `paypal`, `dana`).
+   * If `location.hostname` is NOT in the whitelist, check if any brand token appears as a substring inside `location.hostname` (e.g., `promo-klikbca-resmi.com` or `verifikasi-dana-id.xyz`).
+   * If matched, trigger **Combo-Squatting Alert** (`riskScore += 55`).
+
+---
+
+### 4.3 Feature 2: Blacklisted URLs & Abused Cloud Hosting Detection
+
+Executed in both `service_worker.js` (pre-navigation) and `content_isolated.js`:
+
+1. **O(1) Local Blacklist Lookup:**
+   * Load `data/blacklist_domains.json` into a JavaScript `Set` upon startup.
+   * Check both `location.hostname` and `currentRegistrable`. If matched, immediately trigger **Blacklisted Domain Alert** (`riskScore = 100`).
+2. **Abused Cloud & Free Subdomain Check:**
+   * Check if `location.hostname` ends with any suffix in `threat_rules.json -> abused_hosting_suffixes`:
+     `[".pages.dev", ".vercel.app", ".workers.dev", ".netlify.app", ".firebaseapp.com", ".web.app", "sites.google.com", ".github.io", ".herokuapp.com", ".glitch.me"]`
+   * By itself, hosting on these platforms is not blocked; however, set flag `isAbusedHosting = true` (`+25` base risk points). If combined with a password/OTP input or brand keyword, escalate immediately to **High Risk Phishing**.
+
+---
+
+### 4.4 Feature 3: Fake Login, SPA Credential Harvesting & Embedded ML
+
+Executed in `content_isolated.js` to handle modern SPAs (React/Vue/Next.js) and multi-step authentication flows:
+
+1. **Dynamic DOM Monitoring (`MutationObserver`):**
+   * Run initial scan on `document_idle`, AND attach a `MutationObserver` on `document.body` (`{ childList: true, subtree: true }`, debounced at `300ms`).
+   * Re-evaluate whenever new `<input>` or `<form>` nodes are dynamically injected into the DOM (catches multi-step logins where `<input type="password">` appears only after clicking "Next").
+2. **Credential & Brand Impersonation Heuristics:**
+   * Detect password fields (`input[type="password"]`) or sensitive financial/OTP fields (`input[name*="otp" i]`, `input[name*="pin" i]`, `input[placeholder*="password" i]`, `input[placeholder*="sandi" i]`).
+   * Check if `document.title` or visible `<h1>`/`<h2>` headings contain whitelisted brand names while on a non-whitelisted domain.
+   * Check if `<form action="...">` points to a different external domain (`external_form_action = 1`).
+3. **Embedded Machine Learning Inference (`core/feature_extractor.js` + `core/ml_model.js`):**
+   * Extract the exact **15-element numerical array** (defined in Section 5) and pass it to `predictPhishingProbability(features)` in `core/ml_model.js`.
+   * **Combined Decision Logic:**
+     * Calculate composite threat status from Feature 1, Feature 2, Heuristic Score, and ML Probability (`mlProb`).
+     * Trigger **Blocking Overlay** if:
+       * `isBlacklisted === true`, OR
+       * `isTyposquatting === true`, OR
+       * `isComboSquatting === true`, OR
+       * `mlProb >= 0.75`, OR
+       * `(hasPasswordInput && isAbusedHosting && !isWhitelisted)`
+
+---
+
+### 4.5 Feature 4: Cross-Feature State Correlation (Redirects & Drive-by Downloads)
+
+Implemented in `background/service_worker.js` using **Stateful Tab Threat Correlation** to eliminate false positives on legitimate OAuth/SSO logins and normal archive downloads:
+
+1. **Active Threat State Registry (`flaggedTabs`):**
+   * Maintain an in-memory `Map` (persisted to `chrome.storage.session` so MV3 service worker restarts do not lose state):
+     `flaggedTabs: Map<tabId, { url, hostname, reason, riskScore, timestamp }>`
+   * When `content_isolated.js` detects a threat in Features 1, 2, or 3, it sends a `REPORT_THREAT` message to `service_worker.js`, which registers `sender.tab.id` into `flaggedTabs`.
+   * Clear `flaggedTabs.delete(tabId)` when the user explicitly types a new URL in the address bar (`transitionType === "typed"` or `"auto_bookmark"`) or closes the tab (`chrome.tabs.onRemoved`).
+2. **Drive-by Download Prevention (`chrome.downloads.onCreated`):**
+   * **Rule A (State-Correlated Strict Block):** Check if `downloadItem.tabId` exists in `flaggedTabs`. If `true`, **immediately call `chrome.downloads.cancel(downloadItem.id)`** regardless of file extension (blocks `.zip`, `.rar`, `.iso`, `.pdf` archive smuggling from malicious pages).
+   * **Rule B (Baseline Unflagged Guard):** Even if the tab is not yet flagged, immediately cancel the download if:
+     * `downloadItem.url` starts with `blob:` or `data:` (HTML Smuggling technique), OR
+     * `downloadItem.filename` ends with high-risk executable extensions (`.exe`, `.bat`, `.cmd`, `.scr`, `.vbs`, `.ps1`, `.msi`, `.apk`, `.jar`) AND the referring domain is NOT in `whitelist_domains.json`.
+   * Notify user via `chrome.notifications` or badge alert when a download is blocked.
+3. **Malicious Redirect Prevention (`chrome.webNavigation.onBeforeNavigate` & `onCommitted`):**
+   * **State-Correlated Redirect Block:** If a navigation event occurs on a `tabId` currently inside `flaggedTabs`, and the transition is client/server-initiated (NOT `"typed"` or `"auto_bookmark"`), and the target hostname differs from the current hostname (and is not in `whitelist_domains.json`), block the redirect by redirecting the tab to an internal warning page or sending a block command.
+   * *Benefit:* Legitimate OAuth/SSO flows (`accounts.google.com`, `login.microsoftonline.com`) are never added to `flaggedTabs`, ensuring zero interference with normal login redirects.
+
+---
+
+### 4.6 Feature 5: Browser Notification Spam Blocker (`content/content_main.js`)
+
+Executed in `"world": "MAIN"` at `"run_at": "document_start"` before any webpage script runs:
+
+1. Check if `window.location.hostname` (or its `eTLD+1`) is in a basic trusted list or check a synchronized flag from `content_isolated.js`.
+2. Override `window.Notification.requestPermission`:
+   ```javascript
+   const originalRequestPermission = window.Notification.requestPermission.bind(window.Notification);
+   window.Notification.requestPermission = function(callback) {
+       // Auto-deny permission prompts on untrusted/non-whitelisted origins
+       if (typeof callback === 'function') callback('denied');
+       return Promise.resolve('denied');
+   };
+   ```
+3. Also wrap `Notification.permission` getter to return `"denied"` on non-whitelisted domains to prevent aggressive spam scripts from looping permission requests.
+
+---
+
+## 5. MACHINE LEARNING FEATURE CONTRACT (15 FEATURES)
+
+`core/feature_extractor.js` MUST compute and return an array of **15 numbers in this exact index order** (`features[0]` through `features[14]`) so it matches the Python `scikit-learn` / `m2cgen` model 1:1:
+
+| Index | Feature Name | Type | Exact Extraction Logic |
+| :--- | :--- | :--- | :--- |
+| `0` | `url_length` | `int` | `url.href.length` |
+| `1` | `hostname_length` | `int` | `url.hostname.length` |
+| `2` | `dot_count` | `int` | `(url.hostname.match(/\./g) \|\| []).length` |
+| `3` | `hyphen_count` | `int` | `(url.hostname.match(/-/g) \|\| []).length` |
+| `4` | `at_symbol_present` | `0 \| 1` | `url.href.includes('@') ? 1 : 0` |
+| `5` | `is_ip_address` | `0 \| 1` | `1` if `url.hostname` matches IPv4 or IPv6 regex, else `0` |
+| `6` | `is_https` | `0 \| 1` | `url.protocol === 'https:' ? 1 : 0` |
+| `7` | `subdomain_depth` | `int` | Number of domain labels before `eTLD+1` (e.g., `a.b.example.com` $\rightarrow$ `2`) |
+| `8` | `suspicious_tld` | `0 \| 1` | `1` if TLD is in `[".xyz", ".top", ".click", ".tk", ".ml", ".ga", ".cf", ".gq", ".buzz", ".work"]`, else `0` |
+| `9` | `sensitive_keyword_count` | `int` | Count of occurrences of `["login", "verify", "secure", "update", "account", "banking", "signin", "confirm", "wallet", "promo"]` in `url.href.toLowerCase()` |
+| `10` | `min_levenshtein_dist` | `int` | Minimum raw Levenshtein distance between `eTLD+1` and `whitelist_domains.json` (`0` if whitelisted) |
+| `11` | `url_entropy` | `float` | Shannon entropy $H(X) = -\sum p(x_i) \log_2 p(x_i)$ computed over `url.href` characters |
+| `12` | `has_password_input` | `0 \| 1` | `document.querySelector('input[type="password"]') !== null ? 1 : 0` |
+| `13` | `external_form_action` | `0 \| 1` | `1` if any `<form>` has an `action` attribute resolving to a different `eTLD+1`, else `0` |
+| `14` | `external_resource_ratio` | `float` | Ratio `(external_imgs_scripts_links) / Math.max(1, total_imgs_scripts_links)` |
+
+### Placeholder Interface (`core/ml_model.js`)
+
+Until the trained `m2cgen` output is pasted in, `core/ml_model.js` must expose:
+
+```javascript
+/**
+ * Predicts phishing probability [0.0 - 1.0] from 15 extracted features.
+ * Replace the body of score(input) with m2cgen.export_to_javascript() output.
+ */
+function score(input) {
+    // Fallback weighted heuristic scoring before m2cgen replacement
+    let risk = 0.0;
+    if (input[5] === 1) risk += 0.35; // IP address
+    if (input[6] === 0 && input[12] === 1) risk += 0.40; // HTTP + Password
+    if (input[8] === 1) risk += 0.20; // Suspicious TLD
+    if (input[9] >= 2) risk += 0.25; // Multiple sensitive keywords
+    if (input[10] > 0 && input[10] <= 2) risk += 0.50; // Close Levenshtein
+    if (input[12] === 1 && input[13] === 1) risk += 0.45; // Password + External form
+    return Math.min(1.0, risk);
+}
+
+function predictPhishingProbability(features) {
+    const result = score(features);
+    // Handle both scalar output and [prob_benign, prob_phishing] array from m2cgen
+    return Array.isArray(result) ? result[1] : result;
+}
+```
+
+---
+
+## 6. INTERNAL MESSAGE PASSING CONTRACT
+
+All communication between scripts must adhere to these exact JSON payloads:
+
+1. **Content Script $\rightarrow$ Service Worker (`REPORT_THREAT`):**
+   ```json
+   {
+     "type": "REPORT_THREAT",
+     "payload": {
+       "url": "https://example-phish.com/login",
+       "hostname": "example-phish.com",
+       "threatType": "TYPOSQUATTING | COMBO_SQUATTING | BLACKLIST | FAKE_LOGIN_ML",
+       "reason": "Human-readable explanation of why this page was flagged",
+       "riskScore": 92,
+       "mlProbability": 0.88
+     }
+   }
+   ```
+2. **Popup $\rightarrow$ Service Worker (`GET_CURRENT_TAB_STATUS`):**
+   * Requests the threat status of the currently active tab (`flaggedTabs.get(activeTabId)`), global protection toggle states (`featuresEnabled`), and lifetime stats (`blockedPages`, `blockedDownloads`, `blockedNotifications`).
+3. **Content Script $\rightarrow$ Service Worker (`TEMP_ALLOW_DOMAIN`):**
+   * Triggered when user clicks *"Proceed Anyway (Trust for this session)"* on the Shadow DOM warning screen. Removes `tabId` from `flaggedTabs` and adds `hostname` to a temporary session whitelist in `chrome.storage.session`.
+
+---
+
+## 7. UI & UX SPECIFICATIONS
+
+### 7.1 Shadow DOM Blocking Overlay (`content/content_isolated.js`)
+* Inject a host `<div id="phishguard-root"></div>` appended to `document.documentElement`.
+* Attach a closed shadow root (`host.attachShadow({ mode: 'closed' })`) with `position: fixed; inset: 0; z-index: 2147483647;`.
+* **Visual Design:** High-contrast dark crimson backdrop (`rgba(15, 23, 42, 0.96)`), crisp warning card (`#1e293b` with `#ef4444` border), clear title (**"PhishGuard Security Alert: Threat Blocked"**), bulleted breakdown of detected threat indicators, primary button (**"Back to Safety"** $\rightarrow$ navigates to `about:blank` or `history.back()`), and secondary muted link (**"Proceed anyway (Not recommended)"**).
+
+### 7.2 Extension Popup (`ui/popup.html` & `ui/popup.js`)
+* Width: `340px`, modern dark slate cybersecurity theme.
+* **Header:** PhishGuard logo/title + Global Master Switch.
+* **Current Page Card:** Displays current domain, status badge (`SAFE` in emerald green or `THREAT DETECTED` in red), and ML Risk Score (`0% - 100%`).
+* **Counters Grid (3 cards):**
+  * `Phishing Blocked`
+  * `Downloads Stopped`
+  * `Notif Spam Blocked`
+* **Feature Toggles:** Individual switches saved in `chrome.storage.local` for:
+  1. Typosquatting & Brand Guard
+  2. Blacklist & Cloud Abuse Shield
+  3. Fake Login & ML Scanner
+  4. Auto-Cancel Downloads & Redirects
+  5. Notification Spam Blocker
+
+---
+
+## 8. SEQUENTIAL AI EXECUTION PLAN (PHASED PROMPTS)
+
+Execute implementation strictly in the following order. Verify each phase in Chrome (`chrome://extensions` $\rightarrow$ *Load Unpacked*) before proceeding to the next:
+
+* **PHASE 1: Project Skeleton & Data Files**
+  * Create directory structure, `manifest.json`, `data/whitelist_domains.json` (populate with top 50 global & Indonesian domains: `google.com`, `klikbca.com`, `bankmandiri.co.id`, `bri.co.id`, `bni.co.id`, `tokopedia.com`, `shopee.co.id`, `dana.id`, `ovo.id`, `gojek.com`, `grab.com`, `github.com`, `microsoft.com`, etc.), `data/blacklist_domains.json` (populate with 20 sample test phishing domains), and `data/threat_rules.json`.
+* **PHASE 2: Core Utilities & Feature Extractor**
+  * Implement `core/utils.js` (eTLD+1 parser, homograph normalizer, Levenshtein ratio) and `core/feature_extractor.js` (15 features) + `core/ml_model.js` (fallback interface).
+* **PHASE 3: Background Service Worker & Feature 4 State Correlation**
+  * Implement `background/service_worker.js` with `flaggedTabs` session map, `Set` blacklist lookup, `chrome.downloads.onCreated` interceptor (Rule A & Rule B), `chrome.webNavigation` redirect guard, and message handlers.
+* **PHASE 4: Content Scripts (Features 1, 2, 3, 5 & Shadow DOM Overlay)**
+  * Implement `content/content_main.js` (Notification API override) and `content/content_isolated.js` (Typosquatting, Combo-squatting, Cloud hosting check, `MutationObserver` login scanner, ML invocation, and Shadow DOM warning overlay).
+* **PHASE 5: Extension Popup Dashboard**
+  * Implement `ui/popup.html`, `ui/popup.css`, and `ui/popup.js` connected to `chrome.storage.local` and `service_worker.js`.
+
+---
+
+## 9. VERIFICATION & ACCEPTANCE TEST SUITE
+
+Upon completing Phase 5, verify all 8 test cases pass:
+
+1. **TC-01 (Typosquatting Ratio):** Navigate to simulated `tokopedla.com` $\rightarrow$ Blocked (`Similarity = 0.89 >= 0.85`).
+2. **TC-02 (Short Domain False Positive Check):** Navigate to `sana.id` or `data.id` $\rightarrow$ Allowed (`Similarity = 0.75 < 0.85`).
+3. **TC-03 (Combo-Squatting):** Navigate to simulated `promo-klikbca-resmi.com` $\rightarrow$ Blocked (Brand token `klikbca` detected).
+4. **TC-04 (Abused Cloud Hosting + Fake Login):** Open a local mock HTML page hosted on a simulated `.pages.dev` origin containing `<input type="password">` $\rightarrow$ Blocked.
+5. **TC-05 (SPA Dynamic Password Field):** Open a local HTML page that injects `<input type="password">` via `setTimeout` after 2 seconds $\rightarrow$ `MutationObserver` catches injection and triggers scan.
+6. **TC-06 (State-Correlated Download Block):** On a tab flagged by TC-01/TC-03, trigger a download of `invoice.zip` $\rightarrow$ `service_worker.js` cancels download immediately (`chrome.downloads.cancel`).
+7. **TC-07 (HTML Smuggling Block):** On any non-whitelisted tab, trigger a download via `URL.createObjectURL(new Blob(...))` $\rightarrow$ Cancelled immediately.
+8. **TC-08 (Notification Spam Block):** On a non-whitelisted page calling `Notification.requestPermission()`, verify the promise resolves to `"denied"` silently without showing Chrome's native permission prompt.
