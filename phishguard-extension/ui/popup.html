@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PhishGuard Security</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">PhishGuard</h1>
+          <span class="brand-sub">Client-Side AI Shield</span>
+        </div>
+      </div>
+
+      <label class="switch master-switch" title="Global Master Switch">
+        <input type="checkbox" id="masterToggle" checked />
+        <span class="slider"></span>
+      </label>
+    </header>
+
+    <!-- Current Page Security Card -->
+    <section class="card page-card" aria-label="Current Page Security">
+      <div class="page-top">
+        <div class="domain-wrap">
+          <span class="label-xs">Current Domain</span>
+          <div id="currentDomain" class="domain-name">Checking...</div>
+        </div>
+        <span id="statusBadge" class="badge badge-safe">SAFE</span>
+      </div>
+
+      <div class="metrics-row">
+        <div class="metric-box">
+          <span class="metric-label">Risk Score</span>
+          <span id="riskScoreValue" class="metric-value">0 / 100</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-label">ML Phishing Prob</span>
+          <span id="mlProbValue" class="metric-value">0.0%</span>
+        </div>
+      </div>
+
+      <div class="breakdown-box">
+        <div class="breakdown-title">Detection Breakdown</div>
+        <ul id="reasonsList" class="reasons-list">
+          <li class="reason-muted">Scanning current tab...</li>
+        </ul>
+      </div>
+
+      <button id="whitelistBtn" class="btn-whitelist" type="button">
+        Whitelist This Domain
+      </button>
+    </section>
+
+    <!-- Counters Grid (3 cards) -->
+    <section class="counters-grid" aria-label="Protection Statistics">
+      <div class="counter-card">
+        <div id="statBlockedPages" class="counter-value">0</div>
+        <div class="counter-label">Phishing Blocked</div>
+      </div>
+      <div class="counter-card">
+        <div id="statBlockedDownloads" class="counter-value">0</div>
+        <div class="counter-label">Downloads Stopped</div>
+      </div>
+      <div class="counter-card">
+        <div id="statBlockedNotifications" class="counter-value">0</div>
+        <div class="counter-label">Notif Spam Blocked</div>
+      </div>
+    </section>
+
+    <!-- Feature Toggles -->
+    <section class="card toggles-card" aria-label="Protection Modules">
+      <div class="section-title">Protection Modules</div>
+
+      <div class="toggle-item">
+        <div class="toggle-info">
+          <span class="toggle-name">Typosquatting &amp; Brand Guard</span>
+          <span class="toggle-desc">Homograph &amp; combo-squatting check</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" class="feature-toggle" data-feature="typosquatting" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-item">
+        <div class="toggle-info">
+          <span class="toggle-name">Blacklist &amp; Cloud Abuse Shield</span>
+          <span class="toggle-desc">Local O(1) blacklist &amp; free hosting</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" class="feature-toggle" data-feature="blacklistCloud" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-item">
+        <div class="toggle-info">
+          <span class="toggle-name">Fake Login &amp; Hybrid ML Scanner</span>
+          <span class="toggle-desc">SPA DOM observer &amp; Random Forest</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" class="feature-toggle" data-feature="fakeLoginML" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-item">
+        <div class="toggle-info">
+          <span class="toggle-name">Auto-Cancel Downloads &amp; Redirects</span>
+          <span class="toggle-desc">HTML smuggling &amp; drive-by guard</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" class="feature-toggle" data-feature="downloadRedirect" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-item">
+        <div class="toggle-info">
+          <span class="toggle-name">Notification Spam Blocker</span>
+          <span class="toggle-desc">Silent deny on untrusted origins</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" class="feature-toggle" data-feature="notificationSpam" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+    </section>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

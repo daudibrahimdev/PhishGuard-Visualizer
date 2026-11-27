@@ -1,0 +1,63 @@
+{
+  "abused_hosting_suffixes": [
+    ".pages.dev",
+    ".vercel.app",
+    ".workers.dev",
+    ".netlify.app",
+    ".firebaseapp.com",
+    ".web.app",
+    "sites.google.com",
+    ".github.io",
+    ".herokuapp.com",
+    ".glitch.me"
+  ],
+  "suspicious_tlds": [
+    ".xyz",
+    ".top",
+    ".click",
+    ".tk",
+    ".ml",
+    ".ga",
+    ".cf",
+    ".gq",
+    ".buzz",
+    ".work"
+  ],
+  "sensitive_keywords": [
+    "login",
+    "verify",
+    "secure",
+    "update",
+    "account",
+    "banking",
+    "signin",
+    "confirm",
+    "wallet",
+    "promo"
+  ],
+  "high_risk_extensions": [
+    ".exe",
+    ".bat",
+    ".cmd",
+    ".scr",
+    ".vbs",
+    ".ps1",
+    ".msi",
+    ".apk",
+    ".jar"
+  ],
+  "multi_part_cctlds": [
+    ".co.id",
+    ".ac.id",
+    ".go.id",
+    ".or.id",
+    ".web.id",
+    ".sch.id",
+    ".mil.id",
+    ".net.id",
+    ".co.uk",
+    ".org.uk",
+    ".com.au",
+    ".co.jp"
+  ]
+}
